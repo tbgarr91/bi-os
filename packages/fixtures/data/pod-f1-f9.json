@@ -1,0 +1,301 @@
+[
+  {
+    "id": "POD-F1",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Shopify-only store on Shopify Payments, no Stripe account",
+    "inputs": {
+      "product_price": "46.00",
+      "customer_shipping_charged": "4.99",
+      "supplier_production": "20.45",
+      "supplier_shipping": "5.50",
+      "processor_fee": "1.63",
+      "extra_variable_costs": "0.75",
+      "supplier_tax": "0.00",
+      "fee_source": "order transaction (tier 1)",
+      "stripe_connected": false
+    },
+    "expected": {
+      "order_contribution": "22.66",
+      "contribution_margin_bps": 4444,
+      "note": "The fee comes from the Shopify order transaction; an absent Stripe connector does not block contribution."
+    }
+  },
+  {
+    "id": "POD-F2",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Supplier charges sales tax on production",
+    "inputs": {
+      "product_price": "46.00",
+      "customer_shipping_charged": "4.99",
+      "supplier_production": "20.45",
+      "supplier_shipping": "5.50",
+      "processor_fee": "1.63",
+      "extra_variable_costs": "0.75",
+      "supplier_tax": "1.20",
+      "customer_tax_collected": "3.00"
+    },
+    "expected": {
+      "eligible_order_revenue": "50.99",
+      "order_contribution": "21.46",
+      "note": "Supplier tax is its own cost line; tax collected from the customer is not revenue and not netted."
+    }
+  },
+  {
+    "id": "POD-F3",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "One order, two products, split into supplier shipments",
+    "inputs": {
+      "lines": [
+        {
+          "lineRef": "L1",
+          "sku": "TEE-S",
+          "gross": "30.00",
+          "quantity": 1
+        },
+        {
+          "lineRef": "L2",
+          "sku": "MUG-1",
+          "gross": "16.00",
+          "quantity": 1
+        }
+      ],
+      "separate_shipments": [
+        {
+          "ref": "S1",
+          "cost": "3.00",
+          "lineRefs": [
+            "L1"
+          ]
+        },
+        {
+          "ref": "S2",
+          "cost": "2.50",
+          "lineRefs": [
+            "L2"
+          ]
+        },
+        {
+          "ref": "S3",
+          "cost": "1.00",
+          "lineRefs": [
+            "L9"
+          ]
+        }
+      ],
+      "shared_shipment": {
+        "ref": "SX",
+        "cost": "1.00",
+        "lineRefs": [
+          "L1",
+          "L2"
+        ],
+        "rule": "revenue"
+      }
+    },
+    "expected": {
+      "separate": {
+        "L1": "3.00",
+        "L2": "2.50",
+        "unallocated": "1.00"
+      },
+      "shared": {
+        "L1": "0.65",
+        "L2": "0.35"
+      },
+      "note": "Each shipment is split over its own lines only; a shipment naming no known line stays unallocated."
+    }
+  },
+  {
+    "id": "POD-F4",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Partial refund after fulfillment; merchant keeps supplier costs",
+    "inputs": {
+      "product_price": "46.00",
+      "customer_shipping_charged": "4.99",
+      "supplier_production": "20.45",
+      "supplier_shipping": "5.50",
+      "processor_fee": "1.63",
+      "extra_variable_costs": "0.75",
+      "supplier_tax": "0.00",
+      "partial_refund": "10.00"
+    },
+    "expected": {
+      "net_product_revenue": "36.00",
+      "order_contribution": "12.66",
+      "variable_costs": "28.33",
+      "note": "Contribution falls by the refund; supplier costs remain. If the source already reports the order net of refunds, the refund is not subtracted again."
+    }
+  },
+  {
+    "id": "POD-F5",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Reprint at merchant expense",
+    "inputs": {
+      "product_price": "46.00",
+      "customer_shipping_charged": "4.99",
+      "supplier_production": "20.45",
+      "supplier_shipping": "5.50",
+      "processor_fee": "1.63",
+      "extra_variable_costs": "0.75",
+      "supplier_tax": "0.00",
+      "reprint": "20.45"
+    },
+    "expected": {
+      "eligible_order_revenue": "50.99",
+      "order_contribution": "2.21",
+      "note": "A new cost and no new revenue event."
+    }
+  },
+  {
+    "id": "POD-F6",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Discount code across lines, with a later refund",
+    "inputs": {
+      "lines": [
+        {
+          "lineRef": "L1",
+          "sku": "TEE-S",
+          "gross": "30.00",
+          "quantity": 1
+        },
+        {
+          "lineRef": "L2",
+          "sku": "MUG-1",
+          "gross": "16.00",
+          "quantity": 1
+        }
+      ],
+      "discount": "4.61",
+      "refund": "5.00"
+    },
+    "expected": {
+      "discount_allocation": {
+        "L1": "3.01",
+        "L2": "1.60"
+      },
+      "net_product_revenue": "36.39",
+      "note": "The discount is split exactly; the refund reduces revenue once and does not change the allocated discount."
+    }
+  },
+  {
+    "id": "POD-F7",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Order with no supplier invoice yet",
+    "inputs": {
+      "product_price": "46.00",
+      "customer_shipping_charged": "4.99",
+      "supplier_production": "20.45",
+      "supplier_shipping": "5.50",
+      "processor_fee": "1.63",
+      "extra_variable_costs": "0.75",
+      "supplier_charges": [],
+      "listed_base_cost": "20.45"
+    },
+    "expected": {
+      "contribution_availability": "unavailable",
+      "listed_spread": "25.55",
+      "listed_spread_availability": "estimate",
+      "note": "Actual contribution is unavailable; the listed spread is shown only as an estimate."
+    }
+  },
+  {
+    "id": "POD-F8",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Same product sold through a Stripe payment link",
+    "inputs": {
+      "shopify_order": {
+        "id": "O1",
+        "amount": "46.00",
+        "date": "2026-03-01"
+      },
+      "link_sale": {
+        "id": "L1",
+        "amount": "46.00",
+        "date": "2026-03-01"
+      },
+      "payments": [
+        {
+          "id": "P1",
+          "related": [
+            "O1"
+          ]
+        },
+        {
+          "id": "P9",
+          "related": []
+        }
+      ]
+    },
+    "expected": {
+      "order_count": 2,
+      "net_sales": "92.00",
+      "linked": [
+        [
+          "P1",
+          "O1"
+        ]
+      ],
+      "unlinked": [
+        "P9"
+      ],
+      "note": "Equal amounts and dates do not link anything; the link sale is its own sale and is counted once."
+    }
+  },
+  {
+    "id": "POD-F9",
+    "synthetic": true,
+    "status": "CANDIDATE_UNAPPROVED",
+    "source": "BI OS Project file 11 (POD fixtures POD-F1 to POD-F9, from 28 section 7.3). Synthetic scenario, NOT real order performance.",
+    "currency": "USD",
+    "scenario": "Supplier invoice with order references in a different format",
+    "inputs": {
+      "store_orders": [
+        "#1001",
+        "1002"
+      ],
+      "charge_refs": [
+        "PF-1001",
+        "1002",
+        "9999"
+      ],
+      "unrelated_order_with_same_amount": {
+        "ref": "#1003",
+        "amount": "20.45"
+      },
+      "charge_with_same_amount": {
+        "orderRef": "9999",
+        "amount": "20.45"
+      }
+    },
+    "expected": {
+      "PF-1001": "candidate_needs_review",
+      "1002": "matched",
+      "9999": "unmatched",
+      "note": "Never auto-matched on amount or date alone."
+    }
+  }
+]

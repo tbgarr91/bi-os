@@ -77,3 +77,17 @@ describe("supplier_charges integrity", () => {
     expect(ins).not.toContain("created_at");
   });
 });
+
+describe("supplier charge line and shipment links (0005)", () => {
+  it("accepts optional line and shipment references and keeps them null otherwise", async () => {
+    const rec = await importCharge(w.owner, w.A, w.E2, { bare: true, ident: "charge:linked" });
+    await asUser(w.owner, (c) => c.query("insert into public.supplier_charges (workspace_id, entity_id, source_record_id, kind, external_id, order_ref, line_ref, shipment_ref, amount_cents, currency) values ($1,$2,$3,'production','S7','O1','L1','SH1',1200,'USD')", [w.A, w.E2, rec]));
+    const row = (await admin((x) => x.query("select line_ref, shipment_ref from public.supplier_charges where source_record_id=$1", [rec]))).rows[0];
+    expect(row).toEqual({ line_ref: "L1", shipment_ref: "SH1" });
+    expect((await admin((x) => x.query("select line_ref from public.supplier_charges where source_record_id=$1", [rec2]))).rows[0].line_ref).toBeNull();
+  });
+  it("rejects empty references", async () => {
+    const rec = await importCharge(w.owner, w.A, w.E2, { bare: true, ident: "charge:emptyref" });
+    await denied(asUser(w.owner, (c) => c.query("insert into public.supplier_charges (workspace_id, entity_id, source_record_id, kind, external_id, order_ref, line_ref) values ($1,$2,$3,'production','S8','O1','')", [w.A, w.E2, rec])), ["23514"]);
+  });
+});

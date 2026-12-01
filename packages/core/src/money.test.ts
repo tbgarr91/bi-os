@@ -26,4 +26,8 @@ describe("money", () => {
     expect(ratioBps(money(100, "USD"), money(0, "USD"))).toBeNull();
     expect(ratioBps(money(2266, "USD"), money(5099, "USD"))).toBe(4444);
   });
+  it("never carries a negative zero", () => {
+    expect(Object.is(money(-0, "USD").cents, 0)).toBe(true);
+    expect(Object.is(sub(money(5, "USD"), money(5, "USD")).cents, 0)).toBe(true);
+  });
 });

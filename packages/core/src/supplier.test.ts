@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapSupplierCharges, minimizeSupplierRow, orderBasisRollup, orderContribution, parseCsv, parseDecimal, periodContribution, podOrderComponents, type PeriodRecord, type SupplierMapping } from "./index";
+import { mapOrderLines, mapSupplierCharges, minimizeOrderLineRow, minimizeSupplierRow, orderBasisRollup, orderContribution, parseCsv, parseDecimal, periodContribution, podOrderComponents, type PeriodRecord, type SupplierMapping } from "./index";
 
 const mapping: SupplierMapping = { kind: { column: "type", values: { production: "production", print: "print_surcharge", shipping: "supplier_shipping", tax: "supplier_tax", reprint: "reprint" } }, externalId: "id", orderRef: "order", amount: "amount", currency: { column: "currency" }, occurredOn: "date" };
 const H = "id,order,type,amount,currency,date,customer_email\n";
@@ -121,5 +121,25 @@ describe("CONTRIB.PERIOD", () => {
     const r = periodContribution({ currency: "USD", period: p, records: [...base, rec("C5", "cost", "software", "20.00")], expectedCostSources: ["rent", "supplies"] });
     expect(r.coverage.missing.join()).toMatch(/not declared as expected: software/);
     expect(r.value?.contribution.cents).toBe(58000);
+  });
+});
+
+describe("order lines", () => {
+  const m = { orderRef: "order", lineRef: "line", sku: "sku", quantity: "qty", grossAmount: "price", currency: { column: "currency" } };
+  const H2 = "order,line,sku,qty,price,currency,customer_email\n";
+  it("maps lines, keeps a bad price unknown, skips unusable rows, never echoes cells", () => {
+    const { lines, issues } = mapOrderLines(parseCsv(H2 + "O1,L1,TEE-S,1,30.00,USD,a@x.test\nO1,L2,MUG-1,2,oops-secret,USD,\nO1,L3,CAP,0,5.00,USD,\n,L4,X,1,1.00,USD,\n").rows, m);
+    expect(lines.map((l) => [l.lineRef, l.gross?.cents ?? null, l.quantity])).toEqual([["L1", 3000, 1], ["L2", null, 2]]);
+    expect(issues.map((i) => i.code)).toEqual(["invalid_amount", "invalid_amount", "missing_id"]);
+    expect(JSON.stringify(issues)).not.toMatch(/oops-secret/);
+  });
+  it("keeps only the mapped columns", () => {
+    const row = parseCsv(H2 + "O1,L1,TEE-S,1,30.00,USD,a@x.test\n").rows[0]!;
+    expect(Object.keys(minimizeOrderLineRow(row, m)).sort()).toEqual(["currency", "line", "order", "price", "qty", "sku"]);
+  });
+  it("charges can carry optional line and shipment references", () => {
+    const { charges: c } = mapSupplierCharges(parseCsv("id,order,type,amount,currency,line,ship\nS1,O1,production,12.00,USD,L1,SH1\nS2,O1,tax,0.00,USD,,\n").rows, { ...mapping, lineRef: "line", shipmentRef: "ship" });
+    expect(c[0]).toMatchObject({ lineRef: "L1", shipmentRef: "SH1" });
+    expect(c[1]!.lineRef).toBeUndefined();
   });
 });

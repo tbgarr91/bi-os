@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { format, parseDecimal, ratioBps, sub, sum } from "@bi-os/core";
-import { fixtures } from "./index";
+import { fixtures, podFixtures } from "./index";
 
 const usd = (s: string) => parseDecimal(s, "USD");
 const PII_KEYS = /(^|_)(email|phone|address|zip|postal|first_?name|last_?name|customer_?name|ssn|card)(_|$)/i;
@@ -18,13 +18,13 @@ function keysDeep(v: unknown, out: string[] = []): string[] {
 
 describe("fixture hygiene (privacy rule: no real data in the repository)", () => {
   it("every fixture is explicitly synthetic and unapproved", () => {
-    for (const f of fixtures) {
+    for (const f of [...fixtures, ...podFixtures]) {
       expect(f.synthetic).toBe(true);
       expect(f.status).toBe("CANDIDATE_UNAPPROVED");
     }
   });
   it("no fixture carries personal-data field names", () => {
-    for (const f of fixtures) {
+    for (const f of [...fixtures, ...podFixtures]) {
       const bad = keysDeep(f).filter((k) => PII_KEYS.test(k));
       expect(bad, `${f.id} has personal-data keys`).toEqual([]);
     }

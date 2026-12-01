@@ -17,7 +17,7 @@ const DECIMAL = /^-?\d+(\.\d{1,2})?$/;
 export function money(cents: number, currency: Currency): Money {
   if (!Number.isSafeInteger(cents)) throw new MoneyError(`cents must be a safe integer, got ${cents}`);
   if (!/^[A-Z]{3}$/.test(currency)) throw new MoneyError(`invalid currency: ${currency}`);
-  return { cents, currency };
+  return { cents: cents === 0 ? 0 : cents, currency }; // never -0
 }
 
 /** Parse a decimal string like "50.99" exactly (no float math). Rejects more than 2 decimals. */

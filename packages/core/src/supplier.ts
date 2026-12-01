@@ -13,6 +13,9 @@ export interface SupplierCharge {
   readonly kind: ChargeKind;
   readonly externalId: string;
   readonly orderRef: string; // the order this charge belongs to
+  /** Optional links used for per-SKU and per-shipment views; absent means the charge is order-level. */
+  readonly lineRef?: string;
+  readonly shipmentRef?: string;
   readonly amount: Money | null;
   readonly occurredOn: string | null;
   readonly sourceRow: number;
@@ -25,6 +28,8 @@ export interface SupplierMapping {
   readonly amount: string;
   readonly currency: string | { readonly column: string };
   readonly occurredOn?: string;
+  readonly lineRef?: string;
+  readonly shipmentRef?: string;
 }
 
 /** Same rules as `mapRows`: bad cells become issues without echoing values, and the amount stays unknown (null). */
@@ -54,7 +59,9 @@ export function mapSupplierCharges(rows: readonly Record<string, string>[], mapp
       else if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d))) occurredOn = d;
       else issues.push({ row: n, code: "invalid_date", message: "date is not YYYY-MM-DD; left unknown" });
     }
-    charges.push({ kind, externalId, orderRef, amount, occurredOn, sourceRow: n });
+    const lineRef = mapping.lineRef ? (row[mapping.lineRef] ?? "").trim() : "";
+    const shipmentRef = mapping.shipmentRef ? (row[mapping.shipmentRef] ?? "").trim() : "";
+    charges.push({ kind, externalId, orderRef, ...(lineRef ? { lineRef } : {}), ...(shipmentRef ? { shipmentRef } : {}), amount, occurredOn, sourceRow: n });
   });
   return { charges, issues };
 }
@@ -65,6 +72,8 @@ export function minimizeSupplierRow(row: Readonly<Record<string, string>>, mappi
   if (typeof mapping.kind !== "string") cols.add(mapping.kind.column);
   if (typeof mapping.currency !== "string") cols.add(mapping.currency.column);
   if (mapping.occurredOn) cols.add(mapping.occurredOn);
+  if (mapping.lineRef) cols.add(mapping.lineRef);
+  if (mapping.shipmentRef) cols.add(mapping.shipmentRef);
   const out: Record<string, string> = {};
   for (const c of cols) if (row[c] !== undefined) out[c] = row[c];
   return out;
@@ -115,4 +124,56 @@ export function podOrderComponents(side: CustomerSide, charges: readonly Supplie
     packaging: side.packaging ?? "n/a",
     otherVariable: side.otherVariable ?? "n/a",
   };
+}
+
+/* ---------------------------------------------------------------- order lines (CSV / XLSX / manual) */
+
+/** One product line of an order. `gross` is null when the price is missing or invalid: unknown, never zero. */
+export interface OrderLineRow {
+  readonly orderRef: string;
+  readonly lineRef: string;
+  readonly sku: string;
+  readonly quantity: number;
+  readonly gross: Money | null;
+  readonly sourceRow: number;
+}
+export interface OrderLineMapping {
+  readonly orderRef: string;
+  readonly lineRef: string;
+  readonly sku: string;
+  readonly quantity: string;
+  readonly grossAmount: string;
+  readonly currency: string | { readonly column: string };
+}
+
+/** Same rules as the other mappers: bad cells become issues without echoing values; a bad price stays unknown. */
+export function mapOrderLines(rows: readonly Record<string, string>[], mapping: OrderLineMapping): { lines: OrderLineRow[]; issues: Issue[] } {
+  const lines: OrderLineRow[] = [];
+  const issues: Issue[] = [];
+  rows.forEach((row, i) => {
+    const n = i + 1;
+    const orderRef = (row[mapping.orderRef] ?? "").trim(), lineRef = (row[mapping.lineRef] ?? "").trim(), sku = (row[mapping.sku] ?? "").trim();
+    if (!orderRef || !lineRef || !sku) { issues.push({ row: n, code: "missing_id", message: "order reference, line reference or product reference missing; row skipped" }); return; }
+    const q = (row[mapping.quantity] ?? "").trim();
+    if (!/^[1-9]\d{0,5}$/.test(q)) { issues.push({ row: n, code: "invalid_amount", message: "quantity is not a whole number of 1 or more; row skipped" }); return; }
+    const cur = (typeof mapping.currency === "string" ? mapping.currency : row[mapping.currency.column] ?? "").trim().toUpperCase();
+    let gross: Money | null = null;
+    if (!cur) issues.push({ row: n, code: "missing_currency", message: "currency missing; price left unknown" });
+    else if (!/^[A-Z]{3}$/.test(cur)) issues.push({ row: n, code: "invalid_currency", message: "currency is not a 3-letter code; price left unknown" });
+    else {
+      const raw = row[mapping.grossAmount];
+      gross = parseAmountCell(raw, cur);
+      if (gross === null) issues.push({ row: n, code: raw === undefined || raw.trim() === "" ? "missing_amount" : "invalid_amount", message: "price missing or not a valid 2-decimal value; left unknown, not zero" });
+    }
+    lines.push({ orderRef, lineRef, sku, quantity: Number(q), gross, sourceRow: n });
+  });
+  return { lines, issues };
+}
+
+export function minimizeOrderLineRow(row: Readonly<Record<string, string>>, mapping: OrderLineMapping): Record<string, string> {
+  const cols = new Set<string>([mapping.orderRef, mapping.lineRef, mapping.sku, mapping.quantity, mapping.grossAmount]);
+  if (typeof mapping.currency !== "string") cols.add(mapping.currency.column);
+  const out: Record<string, string> = {};
+  for (const c of cols) if (row[c] !== undefined) out[c] = row[c];
+  return out;
 }
