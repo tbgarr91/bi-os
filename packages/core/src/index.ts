@@ -8,3 +8,4 @@ export * from "./metrics";
 export * from "./supplier";
 export * from "./period";
 export * from "./pod";
+export * from "./view";
